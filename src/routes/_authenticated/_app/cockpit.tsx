@@ -165,7 +165,7 @@ function Cockpit() {
   const replyRate = useMemo(() => {
     if (!metrics?.contacted || metrics.contacted === 0) return "—";
     const rep = metrics.repliers ?? 0;
-    return `${Math.round((rep / metrics.contacted) * 100)}%`;
+    return `${Math.min(100, Math.round((rep / metrics.contacted) * 100))}%`;
   }, [metrics]);
 
   const kpis = [
