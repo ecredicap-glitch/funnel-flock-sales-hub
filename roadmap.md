@@ -18,3 +18,4 @@
 - [ ] Ícones (i) nas demais telas
 - [x] Recebimento de mensagens ligado no número da Ecredi
 - [x] Agendador automático (a cada minuto) para campanhas e cadências
+- [x] Taxa de resposta do Cockpit conta apenas contatos abordados que responderam depois do envio; conversas espontâneas não inflam o indicador

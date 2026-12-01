@@ -37,6 +37,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/app/EmptyState";
 import { HealthRing } from "@/components/app/HealthRing";
 import { calculateChipHealth } from "@/lib/chip-health";
+import { formatReplyRate } from "@/lib/reply-rate";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/_app/cockpit")({
@@ -164,11 +165,7 @@ function Cockpit() {
     return `${Math.round((deliv / metrics.camp_sent) * 100)}%`;
   }, [metrics]);
 
-  const replyRate = useMemo(() => {
-    if (!metrics?.contacted || metrics.contacted === 0) return "—";
-    const rep = metrics.repliers ?? 0;
-    return `${Math.min(100, Math.round((rep / metrics.contacted) * 100))}%`;
-  }, [metrics]);
+  const replyRate = formatReplyRate(metrics?.contacted ?? 0, metrics?.repliers ?? 0);
 
   const kpis = [
     {

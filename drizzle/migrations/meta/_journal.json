@@ -43,6 +43,13 @@
       "when": 1794919064002,
       "tag": "0005_stage7_health_audit_lgpd_credits_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796160480853,
+      "tag": "0006_fix_workspace_reply_rate",
+      "breakpoints": true
     }
   ]
 }
