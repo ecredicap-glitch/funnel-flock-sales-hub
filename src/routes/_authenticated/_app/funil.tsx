@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/_app/funil")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Funil — ZapPilot" },
       { name: "description", content: "Leads em colunas, do primeiro contato ao fechamento." },
       { property: "og:title", content: "Funil — ZapPilot" },

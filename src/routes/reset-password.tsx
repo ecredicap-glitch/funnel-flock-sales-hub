@@ -11,6 +11,8 @@ import { Logo } from "@/components/app/Logo";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Redefinir senha — ZapPilot" },
       { name: "description", content: "Defina uma nova senha para sua conta ZapPilot." },
       { property: "og:title", content: "Redefinir senha — ZapPilot" },

@@ -20,6 +20,8 @@ import { normalizePhone } from "@/lib/phone";
 export const Route = createFileRoute("/_authenticated/_app/whatsapp")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "WhatsApp — ZapPilot" },
       { name: "description", content: "Conecte seu número via QR Code e acompanhe o status em tempo real." },
       { property: "og:title", content: "WhatsApp — ZapPilot" },

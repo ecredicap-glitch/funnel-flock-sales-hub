@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { ArrowRight, ShieldCheck, Timer, Sparkles, KanbanSquare } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { POST_AUTH_KEY, safeAuthRedirect } from "@/lib/auth-redirect";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/app/Logo";
 import { HealthRing } from "@/components/app/HealthRing";
@@ -9,6 +10,8 @@ import { HealthRing } from "@/components/app/HealthRing";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "ZapPilot — Disparo e funil de vendas via WhatsApp" },
       {
         name: "description",
@@ -25,15 +28,13 @@ export const Route = createFileRoute("/")({
   component: Landing,
 });
 
-const POST_AUTH_KEY = "zappilot-post-auth";
-
 function Landing() {
   const navigate = useNavigate();
 
   // Social sign-in returns here; once the session exists, continue to the app.
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) return;
+    supabase.auth.getUser().then(({ data }) => {
+      if (!data.user) return;
       let target = "/cockpit";
       try {
         target = sessionStorage.getItem(POST_AUTH_KEY) || target;
@@ -41,8 +42,8 @@ function Landing() {
       } catch {
         /* storage unavailable */
       }
-      navigate({ href: target.startsWith("/") ? target : "/cockpit", replace: true });
-    });
+      navigate({ href: safeAuthRedirect(target, window.location.origin), replace: true });
+    }).catch(() => {});
   }, [navigate]);
 
   return (

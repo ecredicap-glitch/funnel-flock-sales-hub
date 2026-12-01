@@ -33,7 +33,7 @@ export const updateAutopilotSettings = createServerFn({ method: "POST" })
     const { saveAutopilotConfig } = await import("@/lib/autopilot.server");
     await saveAutopilotConfig(data.workspaceId, {
       enabled: data.enabled,
-      instruction: data.instruction,
+      ...(data.instruction !== undefined ? { instruction: data.instruction } : {}),
     });
     return { ok: true };
   });

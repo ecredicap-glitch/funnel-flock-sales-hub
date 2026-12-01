@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
   ShieldCheck,
@@ -21,6 +21,7 @@ import { ptBR } from "date-fns/locale";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/lib/workspace";
+import { cn } from "@/lib/utils";
 import { normalizePhone, formatPhone } from "@/lib/phone";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,8 @@ import { Badge } from "@/components/ui/badge";
 export const Route = createFileRoute("/_authenticated/_app/privacidade")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Privacidade & LGPD — ZapPilot" },
       { name: "description", content: "Auditoria, direitos do titular e mensagem de descadastro." },
       { property: "og:title", content: "Privacidade & LGPD — ZapPilot" },
@@ -62,7 +65,7 @@ type AuditEntry = {
   id: string;
   action: string;
   actor_id: string | null;
-  details: Record<string, any>;
+  details: Record<string, unknown>;
   created_at: string;
 };
 
@@ -86,16 +89,16 @@ const ACTION_LABELS: Record<string, { label: string; tone: string }> = {
   "credit.remove": { label: "Estorno de créditos", tone: "text-destructive" },
 };
 
-function formatDetails(details: Record<string, any>): string {
+function formatDetails(details: Record<string, unknown>): string {
   if (!details || Object.keys(details).length === 0) return "—";
   const parts: string[] = [];
-  if (details.nome) parts.push(`Nome: ${details.nome}`);
-  if (details.telefone) parts.push(`Tel: ${details.telefone}`);
-  if (details.de && details.para) parts.push(`De: ${details.de} ➔ Para: ${details.para}`);
-  if (details.motivo) parts.push(`Motivo: ${details.motivo}`);
-  if (details.email) parts.push(`E-mail: ${details.email}`);
-  if (details.quantidade) parts.push(`Quantidade: ${details.quantidade}`);
-  if (details.total) parts.push(`Total: ${details.total}`);
+  if (details["nome"]) parts.push(`Nome: ${details["nome"]}`);
+  if (details["telefone"]) parts.push(`Tel: ${details["telefone"]}`);
+  if (details["de"] && details["para"]) parts.push(`De: ${details["de"]} ➔ Para: ${details["para"]}`);
+  if (details["motivo"]) parts.push(`Motivo: ${details["motivo"]}`);
+  if (details["email"]) parts.push(`E-mail: ${details["email"]}`);
+  if (details["quantidade"] != null) parts.push(`Quantidade: ${details["quantidade"]}`);
+  if (details["total"] != null) parts.push(`Total: ${details["total"]}`);
   return parts.length > 0 ? parts.join(" · ") : JSON.stringify(details);
 }
 
@@ -109,6 +112,9 @@ function PrivacidadePage() {
       "Pronto, você não vai mais receber nossas mensagens. Se precisar de algo, é só chamar por aqui."
   );
   const [optoutSaving, setOptoutSaving] = useState(false);
+  useEffect(() => {
+    setOptoutMsg(current?.workspace.optout_message || "Pronto, você não vai mais receber nossas mensagens. Se precisar de algo, é só chamar por aqui.");
+  }, [wsId, current?.workspace.optout_message]);
 
   // Busca do contato para LGPD
   const [searchPhone, setSearchPhone] = useState("");
@@ -146,6 +152,7 @@ function PrivacidadePage() {
         .eq("id", wsId);
       if (error) throw error;
       toast.success("Mensagem de opt-out atualizada com sucesso!");
+      qc.invalidateQueries({ queryKey: ["memberships"] });
     } catch (err: any) {
       toast.error(err?.message ?? "Erro ao salvar mensagem.");
     } finally {

@@ -7,7 +7,7 @@ export type MemberRole = Database["public"]["Enums"]["member_role"];
 
 export type Membership = {
   role: MemberRole;
-  workspace: { id: string; name: string; timezone: string };
+  workspace: { id: string; name: string; timezone: string; optout_message: string };
 };
 
 export const ROLE_LABEL: Record<MemberRole, string> = {
@@ -21,13 +21,11 @@ export const membershipsQuery = (userId: string) =>
     queryFn: async (): Promise<Membership[]> => {
       const { data, error } = await supabase
         .from("members")
-        .select("role, workspace:workspaces(id, name, timezone)")
+        .select("role, workspace:workspaces(id, name, timezone, optout_message)")
         .eq("user_id", userId)
         .order("created_at", { ascending: true });
       if (error) throw error;
-      return (data ?? [])
-        .filter((m) => m.workspace)
-        .map((m) => ({ role: m.role, workspace: m.workspace! }));
+      return (data ?? []).flatMap((m) => m.workspace ? [{ role: m.role, workspace: m.workspace }] : []);
     },
   });
 
@@ -63,8 +61,7 @@ export function WorkspaceProvider({ userId, children }: { userId: string; childr
   const [currentId, setCurrentIdState] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase
-      .rpc("accept_my_invites")
+    Promise.resolve(supabase.rpc("accept_my_invites"))
       .then(({ data }) => {
         if (data && data > 0) {
           queryClient.invalidateQueries({ queryKey: ["memberships", userId] });

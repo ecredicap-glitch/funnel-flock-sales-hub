@@ -17,6 +17,8 @@ import { Switch } from "@/components/ui/switch";
 export const Route = createFileRoute("/_authenticated/_app/cadencias")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Cadências — ZapPilot" },
       { name: "description", content: "Sequências automáticas de follow-up que param quando o lead responde." },
       { property: "og:title", content: "Cadências — ZapPilot" },

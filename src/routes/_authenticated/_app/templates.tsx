@@ -14,6 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 export const Route = createFileRoute("/_authenticated/_app/templates")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Templates — ZapPilot" },
       { name: "description", content: "Modelos de mensagem com variáveis e variações (spintax)." },
       { property: "og:title", content: "Templates — ZapPilot" },

@@ -20,6 +20,8 @@ import { Progress } from "@/components/ui/progress";
 export const Route = createFileRoute("/_authenticated/_app/campanhas")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Campanhas — ZapPilot" },
       { name: "description", content: "Envios em massa com fila anti-banimento e acompanhamento em tempo real." },
       { property: "og:title", content: "Campanhas — ZapPilot" },
@@ -82,13 +84,17 @@ function CampanhasPage() {
   const [segmentingId, setSegmentingId] = useState<string | null>(null);
 
   async function segmentRepliers(camp: { id: string; name: string }) {
+    if (!ws) return;
     setSegmentingId(camp.id);
     try {
-      const { data: repliedMsgs } = await supabase
+      const { data: repliedMsgs, error: repliedError } = await supabase
         .from("campaign_messages")
         .select("contact_id, phone")
         .eq("campaign_id", camp.id)
+        .eq("workspace_id", ws)
         .eq("status", "sent");
+
+      if (repliedError) throw repliedError;
 
       if (!repliedMsgs || repliedMsgs.length === 0) {
         toast.info("Nenhuma mensagem enviada nesta campanha ainda.");
@@ -96,17 +102,19 @@ function CampanhasPage() {
       }
 
       const phones = repliedMsgs.map((m) => m.phone);
-      const { data: incoming } = await supabase
+      const { data: incoming, error: incomingError } = await supabase
         .from("wa_messages")
         .select("phone")
         .eq("workspace_id", ws)
         .eq("direction", "in")
         .in("phone", phones);
 
+      if (incomingError) throw incomingError;
+
       const repliedPhones = new Set((incoming ?? []).map((i) => i.phone));
       const contactIds = Array.from(
         new Set(repliedMsgs.filter((m) => repliedPhones.has(m.phone)).map((m) => m.contact_id))
-      ).filter(Boolean);
+      ).filter((id): id is string => typeof id === "string");
 
       if (contactIds.length === 0) {
         toast.info("Ainda não há respostas registradas para esta campanha.");
@@ -120,9 +128,10 @@ function CampanhasPage() {
         .select("id")
         .single();
 
-      if (listErr || !newList) throw listErr;
+      if (listErr) throw listErr;
+      if (!newList) throw new Error("Não foi possível criar a lista.");
 
-      const members = contactIds.map((cid) => ({ list_id: newList.id, contact_id: cid }));
+      const members = contactIds.map((cid) => ({ workspace_id: ws, list_id: newList.id, contact_id: cid }));
       const { error: memErr } = await supabase.from("contact_list_members").insert(members);
       if (memErr) throw memErr;
 

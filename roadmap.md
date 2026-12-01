@@ -9,6 +9,8 @@
 - [x] 7. Saúde do número, relatórios, auditoria, LGPD, créditos e convites de equipe
 
 ## Extras
+- [x] Finalização: Google habilitado com retorno seguro; corrigidos Privacidade, segmentação, convites e Piloto Automático. 38 testes passaram; painel, retorno autenticado e salvamento/leitura de descadastro verificados.
+- [ ] Validação final do login Google pela conta do usuário (seleção/consentimento Google exige interação do titular).
 - [x] Disparo de teste rápido (tela WhatsApp)
 - [x] Classificador de mensagens com IA (tela Conversas)
 - [x] Prévia de templates com dados de exemplo (Templates e Campanhas)

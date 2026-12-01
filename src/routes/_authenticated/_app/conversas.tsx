@@ -14,6 +14,8 @@ import { Inbox } from "@/components/app/Inbox";
 export const Route = createFileRoute("/_authenticated/_app/conversas")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Conversas — ZapPilot" },
       { name: "description", content: "Classifique com IA as mensagens dos clientes e receba a próxima ação comercial recomendada." },
       { property: "og:title", content: "Conversas — ZapPilot" },

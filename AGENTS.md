@@ -31,6 +31,8 @@ use the editor.
 
 ## Project rules (ZapPilot)
 
+- Google sign-in uses the managed OAuth helper and returns to the public origin; `auth-redirect` validates saved app destinations before navigation to prevent external redirects and session timing loops.
+
 - Multi-tenancy: every app table carries `workspace_id` and RLS uses `public.is_workspace_member()` / `public.has_workspace_role()` (security definer) — avoids recursive policies.
 - Workspace roles live only in `public.members.role` (enum `member_role`), never on profiles — prevents privilege escalation.
 - A signup trigger (`handle_new_user`) creates the profile, a first workspace and an admin membership; extra workspaces go through the `create_workspace` RPC — workspaces have no direct INSERT policy.

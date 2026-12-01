@@ -37,6 +37,8 @@ import { Badge } from "@/components/ui/badge";
 export const Route = createFileRoute("/_authenticated/_app/configuracoes")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Configurações — ZapPilot" },
       { name: "description", content: "Workspace, perfil e equipe." },
       { property: "og:title", content: "Configurações — ZapPilot" },

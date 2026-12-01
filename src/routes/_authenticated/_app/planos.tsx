@@ -49,6 +49,8 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/_app/planos")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Planos e créditos — ZapPilot" },
       { name: "description", content: "Saldo de mensagens, consumo, extrato e pacotes disponíveis." },
       { property: "og:title", content: "Planos e créditos — ZapPilot" },

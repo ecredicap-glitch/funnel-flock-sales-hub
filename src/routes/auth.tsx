@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Loader2, ShieldCheck, Gauge, Clock } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable";
+import { POST_AUTH_KEY, safeAuthRedirect } from "@/lib/auth-redirect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +19,8 @@ export const Route = createFileRoute("/auth")({
   validateSearch: searchSchema,
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Entrar — ZapPilot" },
       { name: "description", content: "Acesse seu cockpit de relacionamento via WhatsApp." },
       { property: "og:title", content: "Entrar — ZapPilot" },
@@ -26,21 +30,6 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-/** Only same-origin relative paths are allowed as post-login destinations. */
-function safeRedirect(value: string | undefined) {
-  if (!value) return "/cockpit";
-  try {
-    const url = new URL(value, window.location.origin);
-    if (url.origin !== window.location.origin) return "/cockpit";
-    const path = url.pathname + url.search;
-    return path === "/" || path.startsWith("/auth") ? "/cockpit" : path;
-  } catch {
-    return "/cockpit";
-  }
-}
-
-const REDIRECT_KEY = "zappilot-post-auth";
-
 function AuthPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
@@ -49,12 +38,12 @@ function AuthPage() {
   const [sent, setSent] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ href: safeRedirect(search.redirect), replace: true });
-    });
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) navigate({ href: safeAuthRedirect(search.redirect, window.location.origin), replace: true });
+    }).catch(() => {});
   }, [navigate, search.redirect]);
 
-  const goAfterLogin = () => navigate({ href: safeRedirect(search.redirect), replace: true });
+  const goAfterLogin = () => navigate({ href: safeAuthRedirect(search.redirect, window.location.origin), replace: true });
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -98,19 +87,26 @@ function AuthPage() {
   }
 
   async function oauth(provider: "google") {
+    setLoading(true);
     try {
-      sessionStorage.setItem(REDIRECT_KEY, safeRedirect(search.redirect));
+      try {
+        sessionStorage.setItem(POST_AUTH_KEY, safeAuthRedirect(search.redirect, window.location.origin));
+      } catch {
+        /* storage unavailable */
+      }
+      const result = await lovable.auth.signInWithOAuth(provider, {
+        redirect_uri: window.location.origin,
+      });
+      if (result.error) throw result.error;
+      if (result.redirected) return;
+      const { data, error } = await supabase.auth.getUser();
+      if (error || !data.user) throw error ?? new Error("Sessão indisponível.");
+      try { sessionStorage.removeItem(POST_AUTH_KEY); } catch { /* storage unavailable */ }
+      goAfterLogin();
     } catch {
-      /* storage unavailable */
-    }
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: {
-        redirectTo: `${window.location.origin}/cockpit`,
-      },
-    });
-    if (error) {
       toast.error("Não foi possível conectar com o Google. Tente novamente.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -181,10 +177,10 @@ function AuthPage() {
                     </TabsList>
                   </Tabs>
                   <div className="mt-5 space-y-2.5">
-                    <button type="button" className="google-btn" onClick={() => oauth("google")}>
+                    <Button type="button" variant="outline" className="google-btn" disabled={loading} onClick={() => oauth("google")}>
                       <GoogleG />
                       Continuar com Google
-                    </button>
+                    </Button>
                   </div>
                   <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
                     <span className="h-px flex-1 bg-border" /> ou com e-mail <span className="h-px flex-1 bg-border" />
