@@ -50,6 +50,20 @@
       "when": 1796160480853,
       "tag": "0006_fix_workspace_reply_rate",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796214299917,
+      "tag": "0007_campaign_attribution_live_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796214486034,
+      "tag": "0008_match_campaign_whatsapp_phone_variants",
+      "breakpoints": true
     }
   ]
 }

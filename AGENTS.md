@@ -32,6 +32,8 @@ use the editor.
 ## Project rules (ZapPilot)
 
 - Google sign-in uses the managed OAuth helper and returns to the public origin; `auth-redirect` validates saved app destinations before navigation to prevent external redirects and session timing loops.
+- Campaign reports and respondent segmentation share the database attribution function; private workspace doorbells invalidate their shared query so totals stay consistent without broadcasting message bodies.
+- Campaign attribution compares canonical Brazilian mobile identities with or without the ninth digit; fixed-line and foreign numbers remain unchanged to avoid losing gateway replies or merging unrelated phones.
 
 - Multi-tenancy: every app table carries `workspace_id` and RLS uses `public.is_workspace_member()` / `public.has_workspace_role()` (security definer) — avoids recursive policies.
 - Workspace roles live only in `public.members.role` (enum `member_role`), never on profiles — prevents privilege escalation.

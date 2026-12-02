@@ -16,6 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
+import { campaignReportQuery, useCampaignMetricsLive } from "@/lib/campaign-report";
+import { CampaignPerformance } from "@/components/app/CampaignPerformance";
+import { formatReplyRate } from "@/lib/reply-rate";
 
 export const Route = createFileRoute("/_authenticated/_app/campanhas")({
   head: () => ({
@@ -39,6 +42,8 @@ function CampanhasPage() {
   const { current } = useWorkspace();
   const ws = current?.workspace.id ?? "";
   const qc = useQueryClient();
+  const live = useCampaignMetricsLive(ws);
+  const report = useQuery(campaignReportQuery(ws));
   const [form, setForm] = useState<typeof blank | null>(null);
   const [busy, setBusy] = useState(false);
   const camps = useQuery({ queryKey: ["campaigns", ws], enabled: !!ws, refetchInterval: 15000,
@@ -46,74 +51,16 @@ function CampanhasPage() {
   const lists = useQuery({ queryKey: ["lists-simple", ws], enabled: !!ws, queryFn: async () => (await supabase.from("contact_lists").select("id,name").eq("workspace_id", ws)).data ?? [] });
   const tpls = useQuery({ queryKey: ["templates", ws], enabled: !!ws, queryFn: async () => (await supabase.from("templates").select("*").eq("workspace_id", ws).neq("category", "autopilot")).data ?? [] });
 
-  type CampMetric = {
-    c_id: string;
-    n_queued: number;
-    n_sent: number;
-    n_delivered: number;
-    n_read: number;
-    n_failed: number;
-    n_skipped: number;
-    n_replied: number;
-  };
-
-  const metricsQuery = useQuery({
-    queryKey: ["campaign_metrics", ws],
-    enabled: !!ws,
-    refetchInterval: 15000,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("campaign_metrics", { _ws: ws });
-      if (error) return {};
-      const map: Record<string, CampMetric> = {};
-      ((data ?? []) as any[]).forEach((m) => {
-        map[m.c_id] = {
-          c_id: m.c_id,
-          n_queued: Number(m.n_queued || 0),
-          n_sent: Number(m.n_sent || 0),
-          n_delivered: Number(m.n_delivered || 0),
-          n_read: Number(m.n_read || 0),
-          n_failed: Number(m.n_failed || 0),
-          n_skipped: Number(m.n_skipped || 0),
-          n_replied: Number(m.n_replied || 0),
-        };
-      });
-      return map;
-    },
-  });
-
   const [segmentingId, setSegmentingId] = useState<string | null>(null);
 
   async function segmentRepliers(camp: { id: string; name: string }) {
     if (!ws) return;
     setSegmentingId(camp.id);
     try {
-      const { data: repliedMsgs, error: repliedError } = await supabase
-        .from("campaign_messages")
-        .select("contact_id, phone")
-        .eq("campaign_id", camp.id)
-        .eq("workspace_id", ws)
-        .eq("status", "sent");
-
+      const { data: repliedMsgs, error: repliedError } = await supabase.rpc("campaign_reply_contacts", { _ws: ws });
       if (repliedError) throw repliedError;
-
-      if (!repliedMsgs || repliedMsgs.length === 0) {
-        toast.info("Nenhuma mensagem enviada nesta campanha ainda.");
-        return;
-      }
-
-      const phones = repliedMsgs.map((m) => m.phone);
-      const { data: incoming, error: incomingError } = await supabase
-        .from("wa_messages")
-        .select("phone")
-        .eq("workspace_id", ws)
-        .eq("direction", "in")
-        .in("phone", phones);
-
-      if (incomingError) throw incomingError;
-
-      const repliedPhones = new Set((incoming ?? []).map((i) => i.phone));
       const contactIds = Array.from(
-        new Set(repliedMsgs.filter((m) => repliedPhones.has(m.phone)).map((m) => m.contact_id))
+        new Set((repliedMsgs ?? []).filter((m) => m.campaign_id === camp.id).map((m) => m.contact_id))
       ).filter((id): id is string => typeof id === "string");
 
       if (contactIds.length === 0) {
@@ -144,7 +91,10 @@ function CampanhasPage() {
       setSegmentingId(null);
     }
   }
-  const refresh = () => qc.invalidateQueries({ queryKey: ["campaigns", ws] });
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["campaigns", ws] });
+    void qc.invalidateQueries({ queryKey: ["campaign_report", ws] });
+  };
   const num = (k: keyof typeof blank) => (e: React.ChangeEvent<HTMLInputElement>) => form && setForm({ ...form, [k]: Number(e.target.value) });
 
   async function create() {
@@ -280,16 +230,17 @@ function CampanhasPage() {
           </div>
         </section>
       )}
+      <CampaignPerformance workspaceId={ws} live={live} />
       <div className="grid gap-4">
         {camps.data?.length === 0 && !form && <p className="text-muted-foreground">Nenhuma campanha ainda.</p>}
         {camps.data?.map((c) => {
-          const m = metricsQuery.data?.[c.id];
-          const queued = m?.n_queued ?? Math.max(0, c.total - (c.sent + c.failed));
-          const sent = m?.n_sent ?? c.sent;
-          const delivered = m?.n_delivered ?? 0;
-          const read = m?.n_read ?? 0;
-          const replied = m?.n_replied ?? 0;
-          const convRate = sent > 0 ? Math.round((replied / sent) * 100) : 0;
+          const m = report.data?.campaigns.find((row) => row.id === c.id);
+          const queued = m?.queued ?? Math.max(0, c.total - (c.sent + c.failed));
+          const sent = m?.sent ?? c.sent;
+          const delivered = m?.delivered ?? "—";
+          const read = m?.read ?? "—";
+          const replied = m?.repliers ?? "—";
+          const convRate = m ? formatReplyRate(m.contacted, m.repliers) : "—";
           const isSegmenting = segmentingId === c.id;
 
           return (
@@ -297,19 +248,20 @@ function CampanhasPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="font-bold text-base">{c.name}</h3>
+                  <p className="text-xs text-muted-foreground">Lista: {m?.list_name ?? lists.data?.find((l) => l.id === c.list_id)?.name ?? "Sem lista"}</p>
                   <p className="text-xs text-muted-foreground">{ST[c.status]}{c.pause_reason ? ` — ${c.pause_reason}` : ""}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button
+                  <DisabledReason reason={isSegmenting ? "Criando a lista de respondentes…" : busy ? "Aguarde a operação atual." : !m || m.repliers === 0 ? "A lista fica disponível quando houver respostas após o disparo." : null}><Button
                     size="sm"
                     variant="outline"
                     className="rounded-xl text-xs"
-                    disabled={isSegmenting || busy || sent === 0}
+                    disabled={isSegmenting || busy || !m || m.repliers === 0}
                     onClick={() => segmentRepliers(c)}
                   >
                     {isSegmenting ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Filter className="mr-1.5 size-3.5 text-primary" />}
                     Segmentar quem respondeu
-                  </Button>
+                  </Button></DisabledReason>
                   {(c.status === "draft" || c.status === "paused") && (
                     <Button size="sm" className="rounded-xl text-xs" onClick={() => setStatus(c.id, "running")}>
                       <Play className="mr-1 size-3.5" /> {c.status === "draft" ? "Iniciar" : "Continuar"}
@@ -331,7 +283,7 @@ function CampanhasPage() {
               <Progress value={c.total ? ((c.sent + c.failed) / c.total) * 100 : 0} className="h-2 rounded-full" />
 
               {/* Funil Resumido da Campanha */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-6 rounded-2xl bg-muted/25 p-3 text-xs">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7 rounded-2xl bg-muted/25 p-3 text-xs">
                 <div className="space-y-0.5">
                   <span className="text-muted-foreground flex items-center gap-1 text-[11px]"><Clock className="size-3" /> Fila</span>
                   <p className="font-bold text-foreground font-mono">{queued}</p>
@@ -339,6 +291,10 @@ function CampanhasPage() {
                 <div className="space-y-0.5">
                   <span className="text-muted-foreground text-[11px]">Enviadas</span>
                   <p className="font-bold text-foreground font-mono">{sent}</p>
+                </div>
+                <div className="space-y-0.5">
+                  <span className="text-muted-foreground text-[11px]">Contatos abordados</span>
+                  <p className="font-bold text-foreground font-mono">{m?.contacted ?? "—"}</p>
                 </div>
                 <div className="space-y-0.5">
                   <span className="text-muted-foreground flex items-center gap-1 text-[11px]"><CheckCheck className="size-3" /> Entregues</span>
@@ -353,8 +309,8 @@ function CampanhasPage() {
                   <p className="font-bold text-primary font-mono">{replied}</p>
                 </div>
                 <div className="space-y-0.5">
-                  <span className="text-muted-foreground text-[11px]">Conversão</span>
-                  <p className="font-bold text-success font-mono">{convRate}%</p>
+                  <span className="text-muted-foreground text-[11px]">Taxa de resposta</span>
+                  <p className="font-bold text-success font-mono">{convRate}</p>
                 </div>
               </div>
 

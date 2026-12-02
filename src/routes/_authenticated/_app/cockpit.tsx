@@ -38,6 +38,8 @@ import { EmptyState } from "@/components/app/EmptyState";
 import { HealthRing } from "@/components/app/HealthRing";
 import { calculateChipHealth } from "@/lib/chip-health";
 import { formatReplyRate } from "@/lib/reply-rate";
+import { campaignReportQuery, useCampaignMetricsLive } from "@/lib/campaign-report";
+import { CampaignPerformance } from "@/components/app/CampaignPerformance";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/_app/cockpit")({
@@ -96,6 +98,8 @@ type Metrics = {
 function Cockpit() {
   const { userId, current } = useWorkspace();
   const wsId = current?.workspace.id ?? "";
+  const live = useCampaignMetricsLive(wsId);
+  const report = useQuery(campaignReportQuery(wsId));
   const { data: profile } = useQuery(profileQuery(userId));
   const [range, setRange] = useState<7 | 30>(7);
   const firstName = profile?.full_name?.split(" ")[0];
@@ -165,7 +169,7 @@ function Cockpit() {
     return `${Math.round((deliv / metrics.camp_sent) * 100)}%`;
   }, [metrics]);
 
-  const replyRate = formatReplyRate(metrics?.contacted ?? 0, metrics?.repliers ?? 0);
+  const replyRate = report.data ? formatReplyRate(report.data.contacted, report.data.repliers) : "—";
 
   const kpis = [
     {
@@ -189,7 +193,7 @@ function Cockpit() {
     {
       label: "Taxa de resposta",
       value: replyRate,
-      hint: `últimos ${range} dias`,
+      hint: report.data ? `${report.data.repliers} respostas / ${report.data.contacted} abordados · geral` : "histórico de disparos",
       icon: MessageCircleReply,
     },
     {
@@ -298,6 +302,8 @@ function Cockpit() {
         ))}
       </section>
 
+      <CampaignPerformance workspaceId={wsId} live={live} />
+
       {/* Gráficos centrais */}
       <section className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
         {/* Envios x Respostas */}
@@ -305,7 +311,7 @@ function Cockpit() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-bold">Envios × respostas</h2>
-              <p className="text-xs text-muted-foreground">Mensagens enviadas e respondidas por dia</p>
+              <p className="text-xs text-muted-foreground">Disparos de campanhas e primeiras respostas por dia</p>
             </div>
             <div className="flex rounded-xl bg-muted p-1 text-xs font-semibold">
               {([7, 30] as const).map((r) => (

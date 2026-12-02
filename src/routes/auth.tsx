@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Loader2, ShieldCheck, Gauge, Clock } from "lucide-react";
@@ -37,13 +37,20 @@ function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) navigate({ href: safeAuthRedirect(search.redirect, window.location.origin), replace: true });
-    }).catch(() => {});
+  const goAfterLogin = useCallback(() => {
+    let target = search.redirect;
+    try {
+      target = target ?? sessionStorage.getItem(POST_AUTH_KEY) ?? undefined;
+      sessionStorage.removeItem(POST_AUTH_KEY);
+    } catch { /* storage unavailable */ }
+    return navigate({ href: safeAuthRedirect(target, window.location.origin), replace: true });
   }, [navigate, search.redirect]);
 
-  const goAfterLogin = () => navigate({ href: safeAuthRedirect(search.redirect, window.location.origin), replace: true });
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) void goAfterLogin();
+    }).catch(() => {});
+  }, [goAfterLogin]);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -101,7 +108,6 @@ function AuthPage() {
       if (result.redirected) return;
       const { data, error } = await supabase.auth.getUser();
       if (error || !data.user) throw error ?? new Error("Sessão indisponível.");
-      try { sessionStorage.removeItem(POST_AUTH_KEY); } catch { /* storage unavailable */ }
       goAfterLogin();
     } catch {
       toast.error("Não foi possível conectar com o Google. Tente novamente.");

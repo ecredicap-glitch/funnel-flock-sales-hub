@@ -800,6 +800,17 @@ export type Database = {
           n_skipped: number
         }[]
       }
+      campaign_phone_key: { Args: { _phone: string }; Returns: string }
+      campaign_reply_contacts: {
+        Args: { _ws: string }
+        Returns: {
+          campaign_id: string
+          contact_id: string
+          first_reply_at: string
+          phone: string
+        }[]
+      }
+      campaign_report: { Args: { _ws: string }; Returns: Json }
       create_workspace: { Args: { _name: string }; Returns: string }
       credit_summary: { Args: { _ws: string }; Returns: Json }
       erase_contact: { Args: { _contact_id: string }; Returns: undefined }
@@ -808,6 +819,10 @@ export type Database = {
           _role: Database["public"]["Enums"]["member_role"]
           _workspace_id: string
         }
+        Returns: boolean
+      }
+      is_campaign_reply: {
+        Args: { _next: string; _reply: string; _sent: string }
         Returns: boolean
       }
       is_workspace_member: { Args: { _workspace_id: string }; Returns: boolean }

@@ -19,3 +19,8 @@
 - [x] Recebimento de mensagens ligado no número da Ecredi
 - [x] Agendador automático (a cada minuto) para campanhas e cadências
 - [x] Taxa de resposta do Cockpit conta apenas contatos abordados que responderam depois do envio; conversas espontâneas não inflam o indicador
+
+## Métricas de disparos por lista
+- [ ] Vincular respostas exclusivamente a envios de campanhas e testar as regras.
+- [ ] Histórico geral por campanha/lista no Cockpit e Campanhas, com atualização ao vivo.
+- [ ] Conferir Google e retorno ao painel; validação de consentimento depende do titular.
