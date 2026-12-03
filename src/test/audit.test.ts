@@ -47,4 +47,12 @@ describe("Cliente oculto", () => {
     expect(isBusinessSheet(["title", "phone", "address", "rating", "reviews_count", "category"])).toBe(true);
     expect(isBusinessSheet(["nome", "telefone", "cidade"])).toBe(false);
   });
+  it("não converte um tempo ausente em resposta instantânea na mediana", () => {
+    const s = summarizeAudit([
+      row({ first_reply_at: "2026-12-01T13:01:00Z", response_seconds: 60 }),
+      row({ first_reply_at: "2026-12-01T13:05:00Z", response_seconds: 300 }),
+      row({ first_reply_at: "2026-12-01T13:10:00Z", response_seconds: null }),
+    ]);
+    expect(s.medianSeconds).toBe(180);
+  });
 });

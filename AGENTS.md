@@ -44,3 +44,5 @@ use the editor.
 - AI Gateway calls live only in `src/lib/ai/gateway.server.ts` (`aiObject`: Responses API, streamed, structured output) and are exposed via authenticated server fns in `src/lib/ai.functions.ts` — keeps the key and prompts server-side.
 - Funnel stage moves and cadence stops on reply/opt-out run in DB triggers (`wa_inbound_automation`, `campaign_sent_automation`, `contacts_stage_guard`) — they fire no matter which code path writes the row.
 - One cron route (`/api/public/jobs/send-queue`, every minute) sends both campaign messages and cadence follow-ups, max one send per workspace per tick — keeps sends from the same number sequential.
+- Mystery shopper reporting uses `audit_results` and shared workspace metric invalidation; pure ranking/import rules live in browser-safe helpers so screens and tests share one implementation.
+- Business-sheet imports preserve existing contacts and never infer consent from a public phone number — avoids resetting opt-outs or enabling unsolicited campaign sends.

@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/_app'
+import { Route as AuthenticatedAppAuditoriaRouteImport } from './routes/_authenticated/_app/auditoria'
 import { Route as AuthenticatedAppCadenciasRouteImport } from './routes/_authenticated/_app/cadencias'
 import { Route as AuthenticatedAppCampanhasRouteImport } from './routes/_authenticated/_app/campanhas'
 import { Route as AuthenticatedAppCockpitRouteImport } from './routes/_authenticated/_app/cockpit'
@@ -51,6 +52,12 @@ const AuthenticatedAppRoute = AuthenticatedAppRouteImport.update({
   id: '/_app',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAppAuditoriaRoute =
+  AuthenticatedAppAuditoriaRouteImport.update({
+    id: '/auditoria',
+    path: '/auditoria',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
 const AuthenticatedAppCadenciasRoute =
   AuthenticatedAppCadenciasRouteImport.update({
     id: '/cadencias',
@@ -130,6 +137,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/auditoria': typeof AuthenticatedAppAuditoriaRoute
   '/cadencias': typeof AuthenticatedAppCadenciasRoute
   '/campanhas': typeof AuthenticatedAppCampanhasRoute
   '/cockpit': typeof AuthenticatedAppCockpitRoute
@@ -148,6 +156,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/auditoria': typeof AuthenticatedAppAuditoriaRoute
   '/cadencias': typeof AuthenticatedAppCadenciasRoute
   '/campanhas': typeof AuthenticatedAppCampanhasRoute
   '/cockpit': typeof AuthenticatedAppCockpitRoute
@@ -169,6 +178,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/_app': typeof AuthenticatedAppRouteWithChildren
+  '/_authenticated/_app/auditoria': typeof AuthenticatedAppAuditoriaRoute
   '/_authenticated/_app/cadencias': typeof AuthenticatedAppCadenciasRoute
   '/_authenticated/_app/campanhas': typeof AuthenticatedAppCampanhasRoute
   '/_authenticated/_app/cockpit': typeof AuthenticatedAppCockpitRoute
@@ -189,6 +199,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/auditoria'
     | '/cadencias'
     | '/campanhas'
     | '/cockpit'
@@ -207,6 +218,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/auditoria'
     | '/cadencias'
     | '/campanhas'
     | '/cockpit'
@@ -227,6 +239,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/_authenticated/_app'
+    | '/_authenticated/_app/auditoria'
     | '/_authenticated/_app/cadencias'
     | '/_authenticated/_app/campanhas'
     | '/_authenticated/_app/cockpit'
@@ -287,6 +300,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedAppRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/_app/auditoria': {
+      id: '/_authenticated/_app/auditoria'
+      path: '/auditoria'
+      fullPath: '/auditoria'
+      preLoaderRoute: typeof AuthenticatedAppAuditoriaRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
     }
     '/_authenticated/_app/cadencias': {
       id: '/_authenticated/_app/cadencias'
@@ -383,6 +403,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAppRouteChildren {
+  AuthenticatedAppAuditoriaRoute: typeof AuthenticatedAppAuditoriaRoute
   AuthenticatedAppCadenciasRoute: typeof AuthenticatedAppCadenciasRoute
   AuthenticatedAppCampanhasRoute: typeof AuthenticatedAppCampanhasRoute
   AuthenticatedAppCockpitRoute: typeof AuthenticatedAppCockpitRoute
@@ -397,6 +418,7 @@ interface AuthenticatedAppRouteChildren {
 }
 
 const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
+  AuthenticatedAppAuditoriaRoute: AuthenticatedAppAuditoriaRoute,
   AuthenticatedAppCadenciasRoute: AuthenticatedAppCadenciasRoute,
   AuthenticatedAppCampanhasRoute: AuthenticatedAppCampanhasRoute,
   AuthenticatedAppCockpitRoute: AuthenticatedAppCockpitRoute,

@@ -5,6 +5,9 @@ import { Upload } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizePhone } from "@/lib/phone";
 import { cleanContactName } from "@/lib/contact-name";
+import { isBusinessSheet } from "@/lib/audit";
+import { guessImportField, importTags, importConsent } from "@/lib/business-import";
+import { InfoTip, DisabledReason } from "@/components/app/InfoTip";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -22,16 +25,6 @@ const FIELDS = [
 type FieldKey = (typeof FIELDS)[number]["key"];
 const NONE = "__none";
 
-function guess(header: string): FieldKey | null {
-  const h = header.toLowerCase();
-  if (/(tel|fone|cel|whats|phone|numero|número)/.test(h)) return "phone";
-  if (/(nome|name)/.test(h)) return "name";
-  if (/mail/.test(h)) return "email";
-  if (/(cidade|city)/.test(h)) return "city";
-  if (/(tag|etiqueta|produto)/.test(h)) return "tags";
-  return null;
-}
-
 export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
   workspaceId: string; userId: string; lists: { id: string; name: string }[]; onDone: () => void;
 }) {
@@ -43,15 +36,21 @@ export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
   const [confirmed, setConfirmed] = useState(false);
   const [listId, setListId] = useState(NONE);
   const [busy, setBusy] = useState(false);
+  const businessSheet = isBusinessSheet(headers);
 
   async function onFile(f: File) {
+    try {
     const wb = XLSX.read(await f.arrayBuffer());
-    const data = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0] ?? ""]!, { defval: "" });
+    const sheet = wb.Sheets[wb.SheetNames[0] ?? ""];
+    if (!sheet) { toast.error("A planilha não possui uma aba válida."); return; }
+    const data = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
     const hs = Object.keys(data[0] ?? {});
     setRows(data); setHeaders(hs);
     const m = { phone: NONE, name: NONE, email: NONE, city: NONE, tags: NONE } as Record<FieldKey, string>;
-    hs.forEach((h) => { const g = guess(h); if (g && m[g] === NONE) m[g] = h; });
+    hs.forEach((h) => { const g = guessImportField(h); if (g && m[g] === NONE) m[g] = h; });
     setMap(m);
+    setConfirmed(false); setSource("");
+    } catch { toast.error("Não foi possível ler esta planilha."); }
   }
 
   const preview = (() => {
@@ -81,11 +80,9 @@ export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
         name: cleanContactName(get("name")),
         email: get("email"),
         city: get("city"),
-        tags: (get("tags") ?? "").split(",").map((t) => t.trim()).filter(Boolean),
+        tags: importTags(headers, (get("tags") ?? "").split(",").map((t) => t.trim()).filter(Boolean)),
         custom_fields,
-        opt_in: true,
-        opt_in_source: source.trim(),
-        opt_in_at: new Date().toISOString(),
+        ...importConsent(confirmed, source, new Date().toISOString()),
         created_by: userId,
       });
     }
@@ -93,13 +90,13 @@ export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
   })();
 
   async function submit() {
-    if (!preview) return;
+    if (!preview || (!businessSheet && (!confirmed || !source.trim())) || (confirmed && !source.trim())) return;
     setBusy(true);
     try {
       const ids: string[] = [];
       for (let i = 0; i < preview.valid.length; i += 500) {
         const { data, error } = await supabase.from("contacts")
-          .upsert(preview.valid.slice(i, i + 500) as never, { onConflict: "workspace_id,phone" }).select("id");
+          .upsert(preview.valid.slice(i, i + 500) as never, { onConflict: "workspace_id,phone", ignoreDuplicates: businessSheet }).select("id");
         if (error) throw error;
         ids.push(...(data ?? []).map((d) => d.id));
       }
@@ -108,7 +105,7 @@ export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
           ids.map((contact_id) => ({ contact_id, list_id: listId, workspace_id: workspaceId })), { ignoreDuplicates: true });
         if (error) throw error;
       }
-      toast.success(`${ids.length} contatos importados`, { description: `${preview.invalid} inválidos e ${preview.dup} duplicados ignorados.` });
+      toast.success(`${ids.length} contatos importados`, { description: `${preview.invalid} inválidos e ${preview.dup} duplicados na planilha ignorados.${businessSheet ? " Contatos já cadastrados foram preservados." : ""}` });
       setOpen(false); setRows([]); setHeaders([]); setConfirmed(false); setSource("");
       onDone();
     } catch (e) {
@@ -128,6 +125,7 @@ export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
         {headers.length > 0 && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">{rows.length} linhas encontradas. Relacione as colunas:</p>
+            {businessSheet && <p className="flex items-center gap-2 text-sm font-semibold text-primary">Empresas / Google Maps detectado<InfoTip>Nome, endereço, site, nota e demais colunas ficam na ficha do contato. Telefone público não comprova consentimento; sem autorização, o contato não entra em campanhas. Contatos já existentes não serão alterados.</InfoTip></p>}
             {FIELDS.map((f) => (
               <div key={f.key} className="grid grid-cols-2 items-center gap-2">
                 <Label>{f.label}</Label>
@@ -151,7 +149,7 @@ export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>Origem do consentimento (opt-in) *</Label>
+              <Label>Origem do consentimento (opt-in) {businessSheet && !confirmed ? "" : "*"}</Label>
               <Input placeholder="Ex.: formulário do site, atendimento na loja" value={source} onChange={(e) => setSource(e.target.value)} />
             </div>
             <label className="flex items-start gap-2 text-sm">
@@ -166,9 +164,9 @@ export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
           </div>
         )}
         <DialogFooter>
-          <Button disabled={busy || !preview?.valid.length || !confirmed || !source.trim()} onClick={submit}>
+          <DisabledReason reason={busy ? "Importação em andamento." : !preview?.valid.length ? "Escolha a planilha e relacione a coluna de telefone." : (!businessSheet && !confirmed) ? "Confirme a autorização dos contatos." : ((confirmed || !businessSheet) && !source.trim()) ? "Informe a origem do consentimento." : null}><Button disabled={busy || !preview?.valid.length || (!businessSheet && !confirmed) || ((confirmed || !businessSheet) && !source.trim())} onClick={submit}>
             {busy ? "Importando…" : "Importar"}
-          </Button>
+          </Button></DisabledReason>
         </DialogFooter>
       </DialogContent>
     </Dialog>

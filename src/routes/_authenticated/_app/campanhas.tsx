@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/_authenticated/_app/campanhas")({
 
 const ST: Record<string, string> = { draft: "Rascunho", running: "Enviando", paused: "Pausada", completed: "Concluída", cancelled: "Cancelada" };
 const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-const blank = { name: "", list_id: "", body: "", min_interval_s: 15, max_interval_s: 45, batch_size: 20, batch_pause_min: 3, batch_pause_max: 8, daily_limit: 20, window_start: 8, window_end: 19, window_days: [1, 2, 3, 4, 5, 6], dedupe_days: 7 };
+const blank = { kind: "prospeccao", name: "", list_id: "", body: "", min_interval_s: 15, max_interval_s: 45, batch_size: 20, batch_pause_min: 3, batch_pause_max: 8, daily_limit: 20, window_start: 8, window_end: 19, window_days: [1, 2, 3, 4, 5, 6], dedupe_days: 7 };
 
 function CampanhasPage() {
   const { current } = useWorkspace();
@@ -201,6 +202,8 @@ function CampanhasPage() {
       {form && (
         <section className="glass mb-6 grid gap-6 rounded-3xl p-6 lg:grid-cols-2">
           <div className="space-y-3">
+            <div className="flex items-center gap-1 text-sm font-semibold">Tipo de campanha<InfoTip>Cliente Oculto mede tempo de resposta e qualidade do atendimento. O piloto automático não responde às empresas auditadas. Consentimento e regras de envio continuam obrigatórios.</InfoTip></div>
+            <Select value={form.kind} onValueChange={(kind) => setForm({ ...form, kind })}><SelectTrigger aria-label="Tipo de campanha"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="prospeccao">Prospecção</SelectItem><SelectItem value="cliente_oculto">Cliente Oculto / Auditoria</SelectItem></SelectContent></Select>
             <Input placeholder="Nome da campanha" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             <select className="h-10 w-full rounded-xl border bg-background px-3 text-sm" value={form.list_id} onChange={(e) => setForm({ ...form, list_id: e.target.value })}>
               <option value="">Escolha a lista de contatos…</option>
@@ -248,6 +251,7 @@ function CampanhasPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="font-bold text-base">{c.name}</h3>
+                  {c.kind === "cliente_oculto" && <Link to="/auditoria" className="text-xs font-semibold text-primary hover:underline">Cliente Oculto · Ver auditoria</Link>}
                   <p className="text-xs text-muted-foreground">Lista: {m?.list_name ?? lists.data?.find((l) => l.id === c.list_id)?.name ?? "Sem lista"}</p>
                   <p className="text-xs text-muted-foreground">{ST[c.status]}{c.pause_reason ? ` — ${c.pause_reason}` : ""}</p>
                 </div>
@@ -325,7 +329,7 @@ function CampanhasPage() {
   );
 }
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="flex items-center gap-2"><span className="w-56 shrink-0">{label}</span><span className="flex flex-1 items-center gap-2">{children}</span></label>;
+  return <label className="flex flex-col items-start gap-2 sm:flex-row sm:items-center"><span className="sm:w-56 sm:shrink-0">{label}</span><span className="flex min-w-0 w-full flex-1 items-center gap-2">{children}</span></label>;
 }
 
 function AiWriter({ ws, onPick }: { ws: string; onPick: (body: string) => void }) {

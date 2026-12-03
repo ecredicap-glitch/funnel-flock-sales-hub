@@ -9,9 +9,10 @@
 - [x] 7. Saúde do número, relatórios, auditoria, LGPD, créditos e convites de equipe
 
 ## Extras
-- [ ] Concluir painel Cliente Oculto, importador Google Maps e tipo de campanha.
-- [ ] Integrar busca de empresas no painel com serviço Google Maps e importação sem consentimento presumido.
-- [ ] Validar fluxos de auditoria, importação e campanhas.
+- [x] Concluir painel Cliente Oculto, importador Google Maps e tipo de campanha.
+- [ ] Busca integrada de empresas adiada: usuário escolheu somente planilhas nesta etapa; conexão externa não autorizada.
+- [x] Validar importação com salvamento/leitura e limpeza de contato temporário; tipo de campanha e painel em desktop/celular.
+- [ ] Validar avaliação IA e relatório com respostas reais de Cliente Oculto: nenhuma campanha de auditoria com respostas disponível na conta.
 - [x] Finalização: Google habilitado com retorno seguro; corrigidos Privacidade, segmentação, convites e Piloto Automático. 38 testes passaram; painel, retorno autenticado e salvamento/leitura de descadastro verificados.
 - [ ] Validação final do login Google pela conta do usuário (seleção/consentimento Google exige interação do titular).
 - [x] Disparo de teste rápido (tela WhatsApp)

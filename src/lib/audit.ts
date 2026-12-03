@@ -79,9 +79,11 @@ export function rankAudit<T extends Pick<AuditRow, "sent_at" | "first_reply_at" 
 export function summarizeAudit(rows: AuditRow[]) {
   const contacted = rows.filter((r) => r.sent_at);
   const replied = contacted.filter((r) => r.first_reply_at);
-  const times = replied.map((r) => r.response_seconds ?? 0).sort((a, b) => a - b);
+  const times = replied.flatMap((r) => r.response_seconds != null && r.response_seconds >= 0 ? [r.response_seconds] : []).sort((a, b) => a - b);
   const mid = Math.floor(times.length / 2);
-  const median = times.length ? (times.length % 2 ? times[mid]! : (times[mid - 1]! + times[mid]!) / 2) : null;
+  const center = times[mid];
+  const previous = times[mid - 1];
+  const median = center == null ? null : times.length % 2 ? center : ((previous ?? center) + center) / 2;
   const scored = replied.filter((r) => r.score != null);
   const avgScore = scored.length ? scored.reduce((s, r) => s + (r.score ?? 0), 0) / scored.length : null;
   const latest = replied.reduce<string | null>((acc, r) => {
