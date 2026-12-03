@@ -47,7 +47,7 @@ export function useCampaignMetricsLive(workspaceId: string) {
     const invalidate = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        for (const key of ["campaign_report", "campaign_metrics", "campaigns", "workspace_metrics", "lists-simple"]) {
+        for (const key of ["campaign_report", "campaign_metrics", "campaigns", "workspace_metrics", "lists-simple", "audit_results"]) {
           void client.invalidateQueries({ queryKey: [key, workspaceId] });
         }
       }, 500);

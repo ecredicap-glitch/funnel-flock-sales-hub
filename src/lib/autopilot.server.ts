@@ -88,6 +88,10 @@ export async function processAutopilotReply(params: {
     return { sent: false, reason: "autopilot_disabled" };
   }
 
+  // Empresas em auditoria (Cliente oculto) nunca recebem resposta automática
+  const { data: isAudit } = await supabaseAdmin.rpc("is_audit_phone", { _ws: workspaceId, _phone: phone });
+  if (isAudit) return { sent: false, reason: "cliente_oculto" };
+
   // 2. Busca histórico recente de mensagens para contexto
   const { data: history } = await supabaseAdmin
     .from("wa_messages")

@@ -10,6 +10,7 @@ import {
   Coins,
   ShieldCheck,
   Settings,
+  ScanSearch,
   type LucideIcon,
 } from "lucide-react";
 
@@ -20,6 +21,7 @@ export type NavItem = {
     | "/conversas"
     | "/contatos"
     | "/campanhas"
+    | "/auditoria"
     | "/cadencias"
     | "/templates"
     | "/whatsapp"
@@ -40,6 +42,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/conversas", label: "Conversas", icon: MessagesSquare, keywords: "caixa de entrada inbox chat", mobile: true, group: "operacao" },
   { to: "/contatos", label: "Contatos", icon: Users, keywords: "listas importar csv tags", group: "operacao" },
   { to: "/campanhas", label: "Campanhas", icon: Megaphone, keywords: "disparo envio massa", mobile: true, group: "operacao" },
+  { to: "/auditoria", label: "Cliente oculto", icon: ScanSearch, keywords: "auditoria atendimento empresas google maps sla tempo de resposta nota", group: "operacao" },
   { to: "/cadencias", label: "Cadências", icon: Workflow, keywords: "sequencia automacao follow-up", group: "operacao" },
   { to: "/templates", label: "Templates", icon: LayoutTemplate, keywords: "modelos mensagens spintax", group: "operacao" },
   { to: "/whatsapp", label: "WhatsApp", icon: Smartphone, keywords: "conexao numero qr code instancia", group: "conta" },

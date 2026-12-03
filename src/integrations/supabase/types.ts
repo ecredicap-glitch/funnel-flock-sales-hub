@@ -14,6 +14,68 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_evaluations: {
+        Row: {
+          attendance_type: string
+          campaign_id: string
+          campaign_message_id: string
+          created_at: string
+          evaluated_by: string | null
+          id: string
+          improvements: string | null
+          score: number
+          summary: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attendance_type: string
+          campaign_id: string
+          campaign_message_id: string
+          created_at?: string
+          evaluated_by?: string | null
+          id?: string
+          improvements?: string | null
+          score: number
+          summary: string
+          workspace_id: string
+        }
+        Update: {
+          attendance_type?: string
+          campaign_id?: string
+          campaign_message_id?: string
+          created_at?: string
+          evaluated_by?: string | null
+          id?: string
+          improvements?: string | null
+          score?: number
+          summary?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_evaluations_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_evaluations_campaign_message_id_fkey"
+            columns: ["campaign_message_id"]
+            isOneToOne: true
+            referencedRelation: "campaign_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_evaluations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
@@ -258,6 +320,7 @@ export type Database = {
           dedupe_days: number
           failed: number
           id: string
+          kind: string
           list_id: string | null
           max_interval_s: number
           min_interval_s: number
@@ -286,6 +349,7 @@ export type Database = {
           dedupe_days?: number
           failed?: number
           id?: string
+          kind?: string
           list_id?: string | null
           max_interval_s?: number
           min_interval_s?: number
@@ -313,6 +377,7 @@ export type Database = {
           dedupe_days?: number
           failed?: number
           id?: string
+          kind?: string
           list_id?: string | null
           max_interval_s?: number
           min_interval_s?: number
@@ -787,6 +852,29 @@ export type Database = {
     }
     Functions: {
       accept_my_invites: { Args: Record<PropertyKey, never>; Returns: number }
+      audit_results: {
+        Args: { _campaign: string }
+        Returns: {
+          attendance_type: string
+          body: string
+          contact_id: string
+          contact_name: string
+          details: Json
+          evaluated_at: string
+          first_reply_at: string
+          improvements: string
+          last_reply_at: string
+          message_id: string
+          phone: string
+          reply_count: number
+          response_seconds: number
+          score: number
+          sent_at: string
+          status: Database["public"]["Enums"]["message_status"]
+          summary: string
+          transcript: string
+        }[]
+      }
       campaign_metrics: {
         Args: { _ws: string }
         Returns: {
@@ -819,6 +907,10 @@ export type Database = {
           _role: Database["public"]["Enums"]["member_role"]
           _workspace_id: string
         }
+        Returns: boolean
+      }
+      is_audit_phone: {
+        Args: { _phone: string; _ws: string }
         Returns: boolean
       }
       is_campaign_reply: {
