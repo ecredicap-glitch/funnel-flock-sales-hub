@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/_app/templates")({
   component: TemplatesPage,
 });
 
-export const CATS: Record<string, string> = { primeiro_contato: "Primeiro contato", follow_up: "Follow-up", proposta: "Proposta", reativacao: "Reativação" };
+export const CATS: Record<string, string> = { primeiro_contato: "Primeiro contato", follow_up: "Follow-up", proposta: "Proposta", reativacao: "Reativação", cliente_oculto: "Cliente Oculto / Auditoria" };
 const READY = [
   ["Crédito – primeiro contato", "primeiro_contato", "{Olá|Oi} {{nome}}, {tudo bem|como vai}? Aqui é da Ecredi. {Estamos ajudando|Temos ajudado} pessoas a encontrar opções de crédito com condições mais adequadas ao seu perfil. Posso te explicar como funciona, sem compromisso?"],
   ["Consórcio – primeiro contato", "primeiro_contato", "{Olá|Oi} {{nome}}! Você já pensou em planejar a compra de um imóvel ou veículo sem juros de financiamento? {Posso|Gostaria de} te mostrar como o consórcio funciona e se faz sentido para você."],
@@ -36,6 +36,14 @@ const READY = [
   ["Reativação", "reativacao", "{Olá|Oi} {{nome}}, {faz um tempo que conversamos|conversamos há algum tempo}. Surgiram novas opções que podem fazer sentido para você. Quer que eu verifique?"],
   ["Pós-atendimento", "follow_up", "{Obrigado|Agradeço} pela conversa, {{nome}}! Qualquer dúvida, é só me chamar por aqui. Se não quiser mais receber mensagens, responda SAIR."],
 ] as const;
+const AUDIT_READY = [
+  ["Auditoria · Primeiro atendimento", "cliente_oculto", "{Olá|Oi}! Estou pesquisando opções de atendimento em {{cidade}} e queria entender como funciona a primeira consulta. Como posso saber os horários disponíveis e os valores?"],
+  ["Auditoria · Como pedir orçamento", "cliente_oculto", "Olá! Como vocês fazem um orçamento para esse tipo de serviço? Quais informações são necessárias e em quanto tempo costumam responder? Estou comparando opções, sem compromisso."],
+  ["Auditoria · Disponibilidade", "cliente_oculto", "Oi! Para quem está conhecendo o serviço agora, qual é o próximo horário disponível e como funciona o agendamento? Ainda estou avaliando as opções antes de confirmar."],
+  ["Auditoria · Próximos passos", "cliente_oculto", "Obrigado pelas informações! Se eu decidir continuar, qual é o próximo passo e quais dados ou documentos preciso apresentar?"],
+  ["Auditoria · Esclarecer condições", "cliente_oculto", "Só para eu comparar corretamente: quais condições, prazos ou itens estão incluídos no atendimento? Se alguma informação depender de avaliação, pode me explicar como ela é feita?"],
+  ["Auditoria · Encerramento cordial", "cliente_oculto", "Agradeço a atenção e as explicações. Vou avaliar as opções com calma e, se decidir avançar, entro em contato. Não precisa reservar horário por enquanto."],
+] as const;
 
 function TemplatesPage() {
   const { current } = useWorkspace();
@@ -43,7 +51,7 @@ function TemplatesPage() {
   const qc = useQueryClient();
   const { data = [] } = useQuery({
     queryKey: ["templates", ws], enabled: !!ws,
-    queryFn: async () => (await supabase.from("templates").select("*").eq("workspace_id", ws).neq("category", "autopilot").order("created_at", { ascending: false })).data ?? [],
+    queryFn: async () => ((await supabase.from("templates").select("*").eq("workspace_id", ws).neq("category", "autopilot").order("created_at", { ascending: false })).data ?? []).filter((template) => template.category !== "maps_job"),
   });
   const [edit, setEdit] = useState<{ id?: string; name: string; category: string; body: string } | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ["templates", ws] });
@@ -59,6 +67,10 @@ function TemplatesPage() {
     const { error } = await supabase.from("templates").insert(READY.map(([name, category, body]) => ({ name, category, body, workspace_id: ws })));
     if (error) toast.error(error.message); else { toast.success("8 modelos adicionados."); refresh(); }
   }
+  async function addAuditReady() {
+    const { error } = await supabase.from("templates").insert(AUDIT_READY.map(([name, category, body]) => ({ name, category, body, workspace_id: ws })));
+    if (error) toast.error(error.message); else { toast.success("6 modelos de cliente oculto adicionados."); refresh(); }
+  }
   async function del(id: string) { await supabase.from("templates").delete().eq("id", id); refresh(); }
 
   return (
@@ -67,6 +79,7 @@ function TemplatesPage() {
       <div className="mb-4 flex flex-wrap gap-2">
         <Button onClick={() => setEdit({ name: "", category: "primeiro_contato", body: "" })}><Plus /> Novo template</Button>
         {data.length === 0 && <Button variant="outline" onClick={addReady}><Sparkles /> Adicionar 8 modelos prontos</Button>}
+        {!data.some((template) => template.category === "cliente_oculto") && <Button variant="outline" onClick={addAuditReady}><Sparkles /> Adicionar 6 modelos de auditoria</Button>}
       </div>
       {edit && (
         <section className="glass mb-6 grid gap-4 rounded-3xl p-6 md:grid-cols-2">
@@ -76,7 +89,7 @@ function TemplatesPage() {
               {Object.entries(CATS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
             <Textarea rows={7} placeholder="{Olá|Oi} {{nome}}, tudo bem?" value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} />
-            <p className="text-xs text-muted-foreground">Tom consultivo: nunca prometa aprovação garantida.</p>
+            <p className="text-xs text-muted-foreground">{edit.category === "cliente_oculto" ? "Use perguntas verdadeiras e não prometa contratação nem envie dados pessoais ou financeiros." : "Tom consultivo: nunca prometa aprovação garantida."}</p>
             <div className="flex gap-2"><Button onClick={save}>Salvar</Button><Button variant="ghost" onClick={() => setEdit(null)}>Cancelar</Button></div>
           </div>
           <TemplatePreview body={edit.body} />

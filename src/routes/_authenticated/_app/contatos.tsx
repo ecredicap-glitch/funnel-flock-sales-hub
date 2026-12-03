@@ -28,6 +28,7 @@ import { formatPhone, normalizePhone } from "@/lib/phone";
 import { PageHeader } from "@/components/app/PageHeader";
 import { EmptyState } from "@/components/app/EmptyState";
 import { ImportContactsDialog } from "@/components/app/ImportContactsDialog";
+import { GoogleMapsSearchPanel } from "@/components/app/GoogleMapsSearchPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -79,6 +80,7 @@ function ContatosPage() {
   const [tab, setTab] = useState("contatos");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
+  const [addingToList, setAddingToList] = useState(false);
   const [viewingContact, setViewingContact] = useState<Contact | null>(null);
 
   const contacts = useQuery({
@@ -123,6 +125,25 @@ function ContatosPage() {
     const { error } = await supabase.from("contact_list_members").upsert({ contact_id: c.id, list_id: listId, workspace_id: ws }, { ignoreDuplicates: true });
     if (error) { toast.error(error.message); return; }
     toast.success("Adicionado à lista"); refresh();
+  }
+
+  async function addSelectedToList(listId: string, listName: string) {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    setAddingToList(true);
+    try {
+      for (let i = 0; i < ids.length; i += 500) {
+        const rows = ids.slice(i, i + 500).map((contact_id) => ({ contact_id, list_id: listId, workspace_id: ws }));
+        const { error } = await supabase.from("contact_list_members").upsert(rows, { onConflict: "list_id,contact_id", ignoreDuplicates: true });
+        if (error) throw error;
+      }
+      toast.success(`${ids.length} contato(s) adicionados à lista “${listName}”.`);
+      refresh();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao adicionar contatos à lista.");
+    } finally {
+      setAddingToList(false);
+    }
   }
 
   // Ações em massa
@@ -211,16 +232,36 @@ function ContatosPage() {
           </div>
           <div className="flex items-center gap-2">
             {selectedIds.size > 0 && (
-              <Button
-                size="sm"
-                variant="destructive"
-                className="h-8 rounded-xl text-xs"
-                disabled={deleting}
-                onClick={deleteSelected}
-              >
-                <Trash2 className="mr-1.5 size-3.5" />
-                Excluir selecionados ({selectedIds.size})
-              </Button>
+              <>
+                {(lists.data ?? []).length > 0 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button size="sm" variant="outline" className="h-8 rounded-xl text-xs" disabled={addingToList}>
+                        <ListPlus className="mr-1.5 size-3.5" />Adicionar selecionados à lista
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuLabel>Adicionar {selectedIds.size} contato(s) a:</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {(lists.data ?? []).map((list) => (
+                        <DropdownMenuItem key={list.id} onClick={() => addSelectedToList(list.id, list.name)}>
+                          <ListPlus className="mr-2 size-4" />{list.name}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="h-8 rounded-xl text-xs"
+                  disabled={deleting || addingToList}
+                  onClick={deleteSelected}
+                >
+                  <Trash2 className="mr-1.5 size-3.5" />
+                  Excluir selecionados ({selectedIds.size})
+                </Button>
+              </>
             )}
             <Button
               size="sm"
@@ -309,11 +350,12 @@ function ContatosPage() {
             <TabsTrigger value="contatos">Contatos</TabsTrigger>
             <TabsTrigger value="listas">Listas</TabsTrigger>
             <TabsTrigger value="bloqueados">Bloqueados</TabsTrigger>
+            <TabsTrigger value="maps">Google Maps</TabsTrigger>
           </TabsList>
-          <div className="relative sm:w-72">
+          {tab !== "maps" && <div className="relative sm:w-72">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input className="pl-9" placeholder="Buscar nome, telefone, tag…" value={q} onChange={(e) => setQ(e.target.value)} />
-          </div>
+          </div>}
         </div>
         {listFilter && (
           <div className="mb-3 flex items-center gap-2 text-sm">Filtrando pela lista <b>{lists.data?.find((l) => l.id === listFilter)?.name}</b>
@@ -322,6 +364,7 @@ function ContatosPage() {
         <TabsContent value="contatos">{contacts.isLoading ? <p className="text-sm text-muted-foreground">Carregando…</p> : table(active)}</TabsContent>
         <TabsContent value="bloqueados">{table(blocked)}</TabsContent>
         <TabsContent value="listas"><ListsPanel ws={ws} lists={lists.data ?? []} onDone={refresh} onOpen={(id) => { setListFilter(id); setTab("contatos"); }} /></TabsContent>
+        <TabsContent value="maps" forceMount><GoogleMapsSearchPanel workspaceId={ws} userId={userId} onImported={refresh} /></TabsContent>
       </Tabs>
 
       {/* Ficha Completa do Contato (Drawer Lateral) */}
@@ -402,7 +445,7 @@ function ContatosPage() {
 
                 {viewingContact.custom_fields && Object.keys(viewingContact.custom_fields as object).length > 0 ? (
                   <div className="grid grid-cols-1 gap-2 rounded-xl border border-border/50 bg-card/60 p-3">
-                    {Object.entries(viewingContact.custom_fields as Record<string, unknown>).map(([key, val]) => (
+                    {Object.entries(viewingContact.custom_fields as Record<string, unknown>).filter(([key]) => key !== "zappilot_audit").map(([key, val]) => (
                       <div key={key} className="flex flex-col py-1.5 border-b border-border/30 last:border-b-0">
                         <span className="text-xs font-medium text-muted-foreground">
                           {formatFieldLabel(key)} <code className="text-[10px] text-primary">{"{{" + key + "}}"}</code>

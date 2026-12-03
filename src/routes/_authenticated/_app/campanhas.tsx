@@ -20,6 +20,7 @@ import { Progress } from "@/components/ui/progress";
 import { campaignReportQuery, useCampaignMetricsLive } from "@/lib/campaign-report";
 import { CampaignPerformance } from "@/components/app/CampaignPerformance";
 import { formatReplyRate } from "@/lib/reply-rate";
+import { CampaignAuditPanel } from "@/components/app/CampaignAuditPanel";
 
 export const Route = createFileRoute("/_authenticated/_app/campanhas")({
   head: () => ({
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/_authenticated/_app/campanhas")({
 
 const ST: Record<string, string> = { draft: "Rascunho", running: "Enviando", paused: "Pausada", completed: "Concluída", cancelled: "Cancelada" };
 const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-const blank = { kind: "prospeccao", name: "", list_id: "", body: "", min_interval_s: 15, max_interval_s: 45, batch_size: 20, batch_pause_min: 3, batch_pause_max: 8, daily_limit: 20, window_start: 8, window_end: 19, window_days: [1, 2, 3, 4, 5, 6], dedupe_days: 7 };
+const blank = { kind: "prospeccao" as "prospeccao" | "cliente_oculto", name: "", list_id: "", body: "", min_interval_s: 15, max_interval_s: 45, batch_size: 20, batch_pause_min: 3, batch_pause_max: 8, daily_limit: 20, window_start: 8, window_end: 19, window_days: [1, 2, 3, 4, 5, 6], dedupe_days: 7 };
 
 function CampanhasPage() {
   const { current } = useWorkspace();
@@ -50,7 +51,10 @@ function CampanhasPage() {
   const camps = useQuery({ queryKey: ["campaigns", ws], enabled: !!ws, refetchInterval: 15000,
     queryFn: async () => (await supabase.from("campaigns").select("*").eq("workspace_id", ws).order("created_at", { ascending: false })).data ?? [] });
   const lists = useQuery({ queryKey: ["lists-simple", ws], enabled: !!ws, queryFn: async () => (await supabase.from("contact_lists").select("id,name").eq("workspace_id", ws)).data ?? [] });
-  const tpls = useQuery({ queryKey: ["templates", ws], enabled: !!ws, queryFn: async () => (await supabase.from("templates").select("*").eq("workspace_id", ws).neq("category", "autopilot")).data ?? [] });
+  const tpls = useQuery({ queryKey: ["templates", ws], enabled: !!ws, queryFn: async () => ((await supabase.from("templates").select("*").eq("workspace_id", ws).neq("category", "autopilot")).data ?? []).filter((template) => template.category !== "maps_job") });
+  const campaignTemplates = (tpls.data ?? []).filter((template) => form?.kind === "cliente_oculto"
+    ? template.category === "cliente_oculto"
+    : template.category !== "cliente_oculto");
 
   const [segmentingId, setSegmentingId] = useState<string | null>(null);
 
@@ -166,9 +170,26 @@ function CampanhasPage() {
         return;
       }
 
-      const { name, list_id, body, ...rules } = form;
-      const { data: camp, error } = await supabase.from("campaigns").insert({ workspace_id: ws, name, list_id, body, ...rules, total: contacts.length, status: "draft" }).select("id").single();
+      const { name, list_id, body, kind, ...rules } = form;
+      const { data: camp, error } = await supabase.from("campaigns").insert({ workspace_id: ws, name, kind, list_id, body, ...rules, total: contacts.length, status: "draft" }).select("id").single();
       if (error || !camp) throw error;
+      if (kind === "cliente_oculto") {
+        // Persist the campaign marker and audit record in the existing contact JSONB field.
+        for (let i = 0; i < contacts.length; i += 40) {
+          const updates = await Promise.all(contacts.slice(i, i + 40).map(async (contact) => {
+            const fields = contact.custom_fields && typeof contact.custom_fields === "object" && !Array.isArray(contact.custom_fields)
+              ? contact.custom_fields as Record<string, unknown> : {};
+            const audits = fields["zappilot_audit"] && typeof fields["zappilot_audit"] === "object" && !Array.isArray(fields["zappilot_audit"])
+              ? fields["zappilot_audit"] as Record<string, unknown> : {};
+            const { error: updateError } = await supabase.from("contacts")
+              .update({ custom_fields: { ...fields, ["zappilot_audit"]: { ...audits, [camp.id]: { campaign_type: "CLIENTE_OCULTO" } } } as never })
+              .eq("workspace_id", ws).eq("id", contact.id);
+            return updateError;
+          }));
+          const failedUpdate = updates.find(Boolean);
+          if (failedUpdate) throw failedUpdate;
+        }
+      }
       const rows = contacts.map((c) => ({
         workspace_id: ws,
         campaign_id: camp.id,
@@ -203,7 +224,7 @@ function CampanhasPage() {
         <section className="glass mb-6 grid gap-6 rounded-3xl p-6 lg:grid-cols-2">
           <div className="space-y-3">
             <div className="flex items-center gap-1 text-sm font-semibold">Tipo de campanha<InfoTip>Cliente Oculto mede tempo de resposta e qualidade do atendimento. O piloto automático não responde às empresas auditadas. Consentimento e regras de envio continuam obrigatórios.</InfoTip></div>
-            <Select value={form.kind} onValueChange={(kind) => setForm({ ...form, kind })}><SelectTrigger aria-label="Tipo de campanha"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="prospeccao">Prospecção</SelectItem><SelectItem value="cliente_oculto">Cliente Oculto / Auditoria</SelectItem></SelectContent></Select>
+            <Select value={form.kind} onValueChange={(kind) => setForm({ ...form, kind: kind as typeof blank.kind })}><SelectTrigger aria-label="Tipo de campanha"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="prospeccao">Prospecção</SelectItem><SelectItem value="cliente_oculto">Cliente Oculto / Auditoria</SelectItem></SelectContent></Select>
             <Input placeholder="Nome da campanha" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             <select className="h-10 w-full rounded-xl border bg-background px-3 text-sm" value={form.list_id} onChange={(e) => setForm({ ...form, list_id: e.target.value })}>
               <option value="">Escolha a lista de contatos…</option>
@@ -211,8 +232,9 @@ function CampanhasPage() {
             </select>
             <select className="h-10 w-full rounded-xl border bg-background px-3 text-sm" value="" onChange={(e) => { const t = tpls.data?.find((x) => x.id === e.target.value); if (t) setForm({ ...form, body: t.body }); }}>
               <option value="">Usar um template…</option>
-              {tpls.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {campaignTemplates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
+            {form.kind === "cliente_oculto" && campaignTemplates.length === 0 && <p className="text-xs text-muted-foreground">Ainda não há modelos de auditoria. Adicione os modelos prontos em <Link to="/templates" className="font-semibold text-primary underline">Templates</Link>.</p>}
             <Textarea rows={6} placeholder="{Olá|Oi} {{nome}}…" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />
             <AiWriter ws={ws} onPick={(body) => setForm({ ...form, body })} />
             {form.body && <TemplatePreview body={form.body} />}
@@ -237,6 +259,8 @@ function CampanhasPage() {
       <div className="grid gap-4">
         {camps.data?.length === 0 && !form && <p className="text-muted-foreground">Nenhuma campanha ainda.</p>}
         {camps.data?.map((c) => {
+          const isAuditCampaign = c.kind === "cliente_oculto";
+          const displayName = c.name;
           const m = report.data?.campaigns.find((row) => row.id === c.id);
           const queued = m?.queued ?? Math.max(0, c.total - (c.sent + c.failed));
           const sent = m?.sent ?? c.sent;
@@ -254,6 +278,7 @@ function CampanhasPage() {
                   {c.kind === "cliente_oculto" && <Link to="/auditoria" className="text-xs font-semibold text-primary hover:underline">Cliente Oculto · Ver auditoria</Link>}
                   <p className="text-xs text-muted-foreground">Lista: {m?.list_name ?? lists.data?.find((l) => l.id === c.list_id)?.name ?? "Sem lista"}</p>
                   <p className="text-xs text-muted-foreground">{ST[c.status]}{c.pause_reason ? ` — ${c.pause_reason}` : ""}</p>
+                  {isAuditCampaign && <span className="mt-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">CLIENTE OCULTO</span>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <DisabledReason reason={isSegmenting ? "Criando a lista de respondentes…" : busy ? "Aguarde a operação atual." : !m || m.repliers === 0 ? "A lista fica disponível quando houver respostas após o disparo." : null}><Button
@@ -321,6 +346,7 @@ function CampanhasPage() {
               <p className="text-[11px] text-muted-foreground">
                 Total planejado: {c.total} contatos · Falhas: {c.failed}
               </p>
+              {isAuditCampaign && <CampaignAuditPanel workspaceId={ws} campaignId={c.id} campaignName={displayName} />}
             </article>
           );
         })}

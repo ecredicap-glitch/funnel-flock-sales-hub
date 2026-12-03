@@ -162,3 +162,9 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+### Google Maps local search
+
+Open **Contatos → Google Maps** to search Google Maps, review phone-valid businesses, and import selected results into a new contact list without a CSV round trip. The Funnel Flock server proxies the local scraper API; it tries `http://host.docker.internal:8080` (Docker Desktop) and then `http://127.0.0.1:8080`. Override this with the server-only `MAPS_SCRAPER_URL` variable if needed. Set `SCRAPER_API_KEY` only if the scraper API is configured to require it.
+
+Maps records are saved in `contacts.custom_fields` and new records remain without WhatsApp opt-in until authorization is recorded. Keep scraper searches at depth 5 when possible; the UI allows depth 10 for a broader search. Job ownership is recorded under the existing hidden `maps_job` template category and removed after the results download, preserving workspace isolation without adding a database table.

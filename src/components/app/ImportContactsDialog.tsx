@@ -21,19 +21,29 @@ const FIELDS = [
   { key: "email", label: "E-mail" },
   { key: "city", label: "Cidade" },
   { key: "tags", label: "Tags (separadas por vírgula)" },
+  { key: "address", label: "Endereço (campo personalizado)" },
+  { key: "category", label: "Categoria (campo personalizado)" },
+  { key: "rating", label: "Nota (campo personalizado)" },
+  { key: "reviews_count", label: "Avaliações (campo personalizado)" },
+  { key: "website", label: "Site (campo personalizado)" },
+  { key: "working_hours", label: "Horário (campo personalizado)" },
 ] as const;
 type FieldKey = (typeof FIELDS)[number]["key"];
 const NONE = "__none";
 
+function emptyMap(): Record<FieldKey, string> {
+  return Object.fromEntries(FIELDS.map(({ key }) => [key, NONE])) as Record<FieldKey, string>;
+}
 export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
   workspaceId: string; userId: string; lists: { id: string; name: string }[]; onDone: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [headers, setHeaders] = useState<string[]>([]);
-  const [map, setMap] = useState<Record<FieldKey, string>>({ phone: NONE, name: NONE, email: NONE, city: NONE, tags: NONE });
+  const [map, setMap] = useState<Record<FieldKey, string>>(emptyMap);
   const [source, setSource] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [auditList, setAuditList] = useState(false);
   const [listId, setListId] = useState(NONE);
   const [busy, setBusy] = useState(false);
   const businessSheet = isBusinessSheet(headers);
@@ -46,7 +56,7 @@ export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
     const data = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
     const hs = Object.keys(data[0] ?? {});
     setRows(data); setHeaders(hs);
-    const m = { phone: NONE, name: NONE, email: NONE, city: NONE, tags: NONE } as Record<FieldKey, string>;
+    const m = emptyMap();
     hs.forEach((h) => { const g = guessImportField(h); if (g && m[g] === NONE) m[g] = h; });
     setMap(m);
     setConfirmed(false); setSource("");
@@ -64,15 +74,24 @@ export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
       seen.add(p);
       const get = (k: FieldKey) => (map[k] === NONE ? null : String(r[map[k]] ?? "").trim() || null);
 
-      // Captura todas as colunas da planilha com valor não-vazio
+      // Preserva colunas extras e grava os campos do scraper com chaves canônicas.
       const custom_fields: Record<string, string> = {};
       for (const [colName, val] of Object.entries(r)) {
         const strVal = String(val ?? "").trim();
         if (!strVal) continue;
-        // Não duplica a coluna usada como telefone no custom_fields
-        if (colName === map.phone) continue;
+        if (Object.values(map).includes(colName)) continue;
         custom_fields[colName] = strVal;
       }
+      for (const key of ["address", "category", "rating", "reviews_count", "website", "working_hours"] as const) {
+        const column = map[key];
+        if (column !== NONE) {
+          const value = String(r[column] ?? "").trim();
+          if (value) custom_fields[key] = value;
+        }
+      }
+
+      const tags = importTags(headers, (get("tags") ?? "").split(",").map((t) => t.trim()).filter(Boolean));
+      if (auditList && !tags.some((tag) => tag.toLocaleLowerCase() === "auditoria")) tags.push("Auditoria");
 
       valid.push({
         workspace_id: workspaceId,
@@ -80,7 +99,7 @@ export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
         name: cleanContactName(get("name")),
         email: get("email"),
         city: get("city"),
-        tags: importTags(headers, (get("tags") ?? "").split(",").map((t) => t.trim()).filter(Boolean)),
+        tags,
         custom_fields,
         ...importConsent(confirmed, source, new Date().toISOString()),
         created_by: userId,
@@ -107,6 +126,7 @@ export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
       }
       toast.success(`${ids.length} contatos importados`, { description: `${preview.invalid} inválidos e ${preview.dup} duplicados na planilha ignorados.${businessSheet ? " Contatos já cadastrados foram preservados." : ""}` });
       setOpen(false); setRows([]); setHeaders([]); setConfirmed(false); setSource("");
+      setAuditList(false); setMap(emptyMap()); setListId(NONE);
       onDone();
     } catch (e) {
       toast.error("Falha na importação", { description: (e as Error).message });
@@ -152,6 +172,10 @@ export function ImportContactsDialog({ workspaceId, userId, lists, onDone }: {
               <Label>Origem do consentimento (opt-in) {businessSheet && !confirmed ? "" : "*"}</Label>
               <Input placeholder="Ex.: formulário do site, atendimento na loja" value={source} onChange={(e) => setSource(e.target.value)} />
             </div>
+            <label className="flex items-start gap-2 text-sm">
+              <Checkbox checked={auditList} onCheckedChange={(v) => setAuditList(v === true)} />
+              Lista para Auditoria / Cliente Oculto (adiciona a tag Auditoria)
+            </label>
             <label className="flex items-start gap-2 text-sm">
               <Checkbox checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} />
               Confirmo que todos esses contatos autorizaram receber mensagens (LGPD).
