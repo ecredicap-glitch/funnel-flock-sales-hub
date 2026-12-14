@@ -7,6 +7,7 @@ import {
   Building2,
   Calendar,
   ExternalLink,
+  FolderPlus,
   Info,
   ListPlus,
   Mail,
@@ -27,6 +28,7 @@ import { useWorkspace } from "@/lib/workspace";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 import { PageHeader } from "@/components/app/PageHeader";
 import { EmptyState } from "@/components/app/EmptyState";
+import { InfoTip, DisabledReason } from "@/components/app/InfoTip";
 import { ImportContactsDialog } from "@/components/app/ImportContactsDialog";
 import { GoogleMapsSearchPanel } from "@/components/app/GoogleMapsSearchPanel";
 import { Button } from "@/components/ui/button";
@@ -35,7 +37,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -81,6 +83,9 @@ function ContatosPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
+  const [listFromSelection, setListFromSelection] = useState(false);
+  const [newListName, setNewListName] = useState("");
+  const [creatingList, setCreatingList] = useState(false);
   const [viewingContact, setViewingContact] = useState<Contact | null>(null);
 
   const contacts = useQuery({
@@ -143,6 +148,33 @@ function ContatosPage() {
       toast.error(e?.message ?? "Falha ao adicionar contatos à lista.");
     } finally {
       setAddingToList(false);
+    }
+  }
+
+  /** Cria uma lista nova e coloca nela exatamente os contatos selecionados. */
+  async function createListFromSelection() {
+    const name = newListName.trim();
+    const ids = Array.from(selectedIds);
+    if (!name || !ids.length) return;
+    setCreatingList(true);
+    try {
+      const { data, error } = await supabase.from("contact_lists").insert({ workspace_id: ws, name }).select("id,name").single();
+      if (error) throw error;
+      for (let i = 0; i < ids.length; i += 500) {
+        const rows = ids.slice(i, i + 500).map((contact_id) => ({ contact_id, list_id: data.id, workspace_id: ws }));
+        const { error: memberError } = await supabase.from("contact_list_members").upsert(rows, { onConflict: "list_id,contact_id", ignoreDuplicates: true });
+        if (memberError) throw memberError;
+      }
+      toast.success(`Lista “${name}” criada com ${ids.length} contato(s).`);
+      setListFromSelection(false);
+      setNewListName("");
+      setSelectedIds(new Set());
+      setListFilter(data.id);
+      refresh();
+    } catch (e: any) {
+      toast.error(e?.code === "23505" ? "Já existe uma lista com esse nome." : (e?.message ?? "Falha ao criar a lista."));
+    } finally {
+      setCreatingList(false);
     }
   }
 
@@ -251,6 +283,16 @@ function ContatosPage() {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-xl text-xs"
+                  disabled={creatingList || addingToList}
+                  onClick={() => { setNewListName(""); setListFromSelection(true); }}
+                >
+                  <FolderPlus className="mr-1.5 size-3.5" />
+                  Criar lista com os selecionados
+                </Button>
                 <Button
                   size="sm"
                   variant="destructive"
@@ -366,6 +408,31 @@ function ContatosPage() {
         <TabsContent value="listas"><ListsPanel ws={ws} lists={lists.data ?? []} onDone={refresh} onOpen={(id) => { setListFilter(id); setTab("contatos"); }} /></TabsContent>
         <TabsContent value="maps" forceMount><GoogleMapsSearchPanel workspaceId={ws} userId={userId} onImported={refresh} /></TabsContent>
       </Tabs>
+
+      <Dialog open={listFromSelection} onOpenChange={(o) => !o && setListFromSelection(false)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Criar lista com os selecionados</DialogTitle>
+            <DialogDescription>
+              Só os {selectedIds.size} contato(s) marcados vão entrar nesta lista. Ela aparece na aba Listas e pode ser escolhida como público de campanhas e cadências.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1">
+            <Label className="flex items-center gap-1">Nome da lista
+              <InfoTip>Uma lista é um grupo fixo de contatos. Você escolhe agora quem entra e depois usa esse grupo para disparar campanhas ou cadências sem precisar selecionar de novo.</InfoTip>
+            </Label>
+            <Input placeholder="Ex.: Responderam crédito consignado" value={newListName} onChange={(e) => setNewListName(e.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setListFromSelection(false)} disabled={creatingList}>Cancelar</Button>
+            <DisabledReason reason={creatingList ? "Criação em andamento." : !newListName.trim() ? "Dê um nome para a lista." : null}>
+              <Button onClick={createListFromSelection} disabled={creatingList || !newListName.trim()}>
+                {creatingList ? "Criando…" : `Criar lista com ${selectedIds.size} contato(s)`}
+              </Button>
+            </DisabledReason>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Ficha Completa do Contato (Drawer Lateral) */}
       <Sheet open={!!viewingContact} onOpenChange={(open) => !open && setViewingContact(null)}>
